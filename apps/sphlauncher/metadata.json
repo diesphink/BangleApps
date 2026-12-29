@@ -1,6 +1,7 @@
 {
   "id": "sphlauncher",
   "name": "SPH Launcher",
+  "author": "sphink",
   "version": "0.07",
   "description": "Vintage menu style launcher",
   "icon": "icon.png",

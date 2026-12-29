@@ -2,10 +2,9 @@
   "id": "sphweather",
   "name": "SPH Weather",
   "shortName": "SPH Weather",
+  "author": "sphink",
   "type": "app",
-  "supports": [
-    "BANGLEJS2"
-  ],
+  "supports": ["BANGLEJS2"],
   "version": "0.2",
   "dependencies": {
     "leco1976": "app"
@@ -33,6 +32,7 @@
       "evaluate": true
     }
   ],
-  "tags": "weather, graph, forecast, sph, vintage, menu",
+  "tags": "weather,graph,forecast,sph,vintage,menu",
   "allow_emulator": true
 }
+

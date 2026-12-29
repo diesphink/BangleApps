@@ -2,6 +2,7 @@
   "id": "sphcalendar",
   "name": "SPH Calendar",
   "shortName": "SPH Calendar",
+  "author": "sphink",
   "type": "app",
   "supports": ["BANGLEJS2"],
   "version": "0.3",
@@ -18,6 +19,6 @@
       "evaluate": true
     }
   ],
-  "tags": "calendar, sph, vintage, menu",
+  "tags": "calendar,sph,vintage,menu",
   "allow_emulator": true
 }

@@ -2,6 +2,7 @@
   "id": "sph2fa",
   "name": "SPH 2FA",
   "shortName": "SPH 2FA",
+  "author": "sphink",
   "type": "app",
   "supports": ["BANGLEJS2"],
   "version": "0.1",
@@ -25,6 +26,6 @@
     }
   ],
   "data": [{ "name": "sph2fa.json" }],
-  "tags": "calendar, sph, vintage, menu",
+  "tags": "calendar,sph,vintage,menu",
   "allow_emulator": true
 }

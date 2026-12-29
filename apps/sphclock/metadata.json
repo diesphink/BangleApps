@@ -2,6 +2,7 @@
   "id": "sphclock",
   "name": "SPH Clock",
   "shortName": "SPH Clock",
+  "author": "sphink",
   "type": "clock",
   "supports": ["BANGLEJS2"],
   "version": "0.2",
@@ -28,6 +29,6 @@
       "evaluate": true
     }
   ],
-  "tags": "clock, sph, vintage, menu",
+  "tags": "clock,sph,vintage,menu",
   "allow_emulator": true
 }
