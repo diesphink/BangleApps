@@ -49,7 +49,7 @@ var jsparse = (() => {
     return str => {throw new Error("no acorn")};
   }
 
-  return str => acorn.parse(str, { ecmaVersion: 2020 });
+  return str => acorn.parse(str, { ecmaVersion: 2022 });
 })();
 
 
@@ -84,11 +84,15 @@ function WARN(msg, opt) {
   console.log(`::warning${Object.keys(opt).length?" ":""}${Object.keys(opt).map(k=>k+"="+opt[k]).join(",")}::${msg}`);
   warningCount++;
 }
+function NOTIFY(msg, opt) {
+  // file=app.js,line=1,col=5,endColumn=7
+  opt = opt||{};
+  console.log(`::notice${Object.keys(opt).length?" ":""}${Object.keys(opt).map(k=>k+"="+opt[k]).join(",")}::${msg}`);
+}
 /* These are errors that we temporarily allow */
 var KNOWN_ERRORS = [
   "In locale en_CA, long date output must be shorter than 15 characters (Wednesday, September 10, 2024 -> 29)",
   "In locale fr_FR, long date output must be shorter than 15 characters (10 septembre 2024 -> 17)",
-  "In locale sv_SE, speed must be shorter than 5 characters",
   "In locale en_SE, long date output must be shorter than 15 characters (September 10 2024 -> 17)",
   "In locale en_NZ, long date output must be shorter than 15 characters (Wednesday, September 10, 2024 -> 29)",
   "In locale en_AU, long date output must be shorter than 15 characters (Wednesday, September 10, 2024 -> 29)",
@@ -165,11 +169,11 @@ const APP_KEYS = [
   'sortorder', 'readme', 'custom', 'customConnect', 'interface', 'storage', 'data',
   'supports', 'allow_emulator',
   'dependencies', 'provides_modules', 'provides_widgets', 'provides_features', "default",
-  "author"
+  "author","requires_firmware"
 ];
 const STORAGE_KEYS = ['name', 'url', 'content', 'evaluate', 'noOverwite', 'supports', 'noOverwrite'];
 const DATA_KEYS = ['name', 'wildcard', 'storageFile', 'url', 'content', 'evaluate'];
-const SUPPORTS_DEVICES = ["BANGLEJS","BANGLEJS2"]; // device IDs allowed for 'supports'
+const SUPPORTS_DEVICES = ["BANGLEJS","BANGLEJS2","BANGLEJS3","BANGLEJS3_COMPAT"]; // device IDs allowed for 'supports'
 const METADATA_TYPES = ["app","clock","widget","bootloader","RAM","launch","scheduler","notify","locale","settings","textinput","module","clkinfo","defaultconfig"]; // values allowed for "type" field - listed in README.md
 const FORBIDDEN_FILE_NAME_CHARS = /[,;]/; // used as separators in appid.info
 const MAX_FILE_NAME_LENGTH = 28
@@ -179,6 +183,7 @@ const INTERNAL_FILES_IN_APP_TYPE = { // list of app types and files they SHOULD 
   'textinput' : ['textinput'],
   // notify?
 };
+const ID_NAMING_EXCEPTIONS = ["1button", "airqualityci", "banglebridge", "chimer", "f3bluemoon", "gbridge", "gpsautotime", "gpstimeserver", "grandfatherclock", "hralarm", "hwid_a_battery_widget", "lightswitch", "openseizure", "rndmclk", "sleeplogalarm", "worldclkinfo"];
 
 function globToRegex(pattern) {
   const ESCAPE = '.*+-?^${}()|[]\\';
@@ -246,6 +251,8 @@ apps.forEach((app,appIdx) => {
   }
   if (!app.description) ERROR(`App ${app.id} has no description`, {file:metadataFile});
   if (!app.icon) ERROR(`App ${app.id} has no icon`, {file:metadataFile});
+  if (app.type == "widget" && !app.id.startsWith("wid") && !ID_NAMING_EXCEPTIONS.includes(app.id)) ERROR(`Widget app ${app.id} id does not start with 'wid'`, {file:metadataFile});
+  if (app.type == "clkinfo" && !app.id.startsWith("clkinfo") && !ID_NAMING_EXCEPTIONS.includes(app.id)) ERROR(`ClockInfo app ${app.id} id does not start with 'clkinfo'`, {file:metadataFile});
   if (!fs.existsSync(appDir+app.icon)) ERROR(`App ${app.id} icon doesn't exist`, {file:metadataFile});
   if (app.screenshots) {
     if (!Array.isArray(app.screenshots)) ERROR(`App ${app.id} screenshots is not an array`, {file:metadataFile});
@@ -254,6 +261,7 @@ apps.forEach((app,appIdx) => {
         ERROR(`App ${app.id} screenshot file ${screenshot.url} not found`, {file:metadataFile});
     });
   }
+  if(!app.author) ERROR(`App ${app.id} doesn't have an author field`, {file:metadataFile});
   if (app.readme) {
     if (!fs.existsSync(appDir+app.readme))
       ERROR(`App ${app.id} README file doesn't exist`, {file:metadataFile});
@@ -373,11 +381,20 @@ apps.forEach((app,appIdx) => {
         if (!fileContents.trim().endsWith(")"))
           WARN(`App ${app.id} file ${file.name} should be evaluated as a function but doesn't end in ')'`, {file:appDirRelative+file.url});
       }
-        if (/\.clkinfo\.js$/.test(file.name) ||
+      if (/\.clkinfo\.js$/.test(file.name) ||
             /\.wid\.js$/.test(file.name)) {
         if (fileContents.indexOf("g.clear(")>=0 ||
             fileContents.indexOf("g.reset().clear()")>=0)
           ERROR(`App ${app.id} widget/clkinfo ${file.name} should never totally clear the screen`, {file:appDirRelative+file.url});
+      }
+      // check boot.js files don't define global vars
+      if (/\.boot\.js$/.test(file.name) && ast) {
+        if (ast.type!="Program") throw new Error("JS not parsed correctly");
+        ast.body.forEach(a => {
+          if (a.type=="VariableDeclaration") {
+            WARN(`App ${app.id} boot code file ${file.name} should not have variable declarations in the root scope (${a.declarations.map(d=>d.id.name).join(",")})`, {file:appDirRelative+file.url});
+          }
+      });
       }
     }
     for (const key in file) {
@@ -511,7 +528,7 @@ while(fileA=allFiles.pop()) {
     if (globA.test(nameB)||globB.test(nameA)) {
       if (isGlob(nameA)||isGlob(nameB))
         ERROR(`App ${fileB.app} ${typeB} file ${nameB} matches app ${fileA.app} ${typeB} file ${nameA}`);
-      else if (fileA.app != fileB.app && (!fileA.internal) && (!fileB.internal))
+      else if (fileA.app != fileB.app && (!fileA.internal) && (!fileB.internal) && nameB!="launch.cache.json")
         WARN(`App ${fileB.app} ${typeB} file ${nameB} is also listed as ${typeA} file for app ${fileA.app}`, {file:APPSDIR_RELATIVE+fileB.app+"/metadata.json"});
     }
   })
@@ -540,11 +557,11 @@ function sanityCheckLocales(){
 promise.then(function() {
   KNOWN_ERRORS.forEach(msg => {
     if (!errorList.includes(msg))
-      WARN(`Known error '${msg}' no longer occurs`);
+      NOTIFY(`Known error '${msg}' no longer occurs`);
   });
   KNOWN_WARNINGS.forEach(msg => {
     if (!warningList.includes(msg))
-      WARN(`Known warning '${msg}' no longer occurs`);
+      NOTIFY(`Known warning '${msg}' no longer occurs`);
   });
   console.log("==================================");
   console.log(`${errorCount} errors, ${warningCount} warnings`);
